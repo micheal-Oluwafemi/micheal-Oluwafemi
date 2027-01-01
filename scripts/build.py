@@ -63,21 +63,24 @@ def showcase():
         wall += f'<g transform="translate({col * (iw + gap)} 0)"><g style="animation:{way} {dur}s linear infinite">{shots}</g></g>'
     T, cta = "#fff", "Start a project"
 
-    def button(cls, h, size, pad, gap, r, inset):  # sits on the same bottom edge at either size
+    def title(cls, x, name_y, name_size, y, size, lead):
+        lines = "".join(text(s, x, y + i * lead, size, "hankenbold", T, -.035) for i, s in enumerate(("Full stack", "engineer for", "web and mobile")))
+        return f'<g class="{cls}">{text("Micheal Oluwafemi", x + 2, name_y, name_size, "hanken", "#B4B8C2")}{lines}</g>'
+
+    def button(cls, x, bottom, h, size, pad, gap, r, inset):
         nonlocal defs
-        tw, cy = width(cta, size, "hankenbold", -.01), 394 - h / 2
-        ax, q, t = 36 + pad + tw + gap + r, r * .3, 2 * r
+        tw, cy = width(cta, size, "hankenbold", -.01), bottom - h / 2
+        ax, q, t = x + pad + tw + gap + r, r * .3, 2 * r
         defs += f'<clipPath id="dot-{cls}"><circle cx="{n(ax)}" cy="{n(cy)}" r="{r}"/></clipPath>'
         arrow = f'<path d="M{n(ax - q)} {n(cy + q)}L{n(ax + q)} {n(cy - q)}M{n(ax - q * .7)} {n(cy - q)}H{n(ax + q)}V{n(cy + q * .7)}" fill="none" stroke="{INK}" stroke-width="{n(r * .12)}"/>'
-        return (f'<g class="{cls}">{rect(36, 394 - h, pad + tw + gap + t + inset, h, T, n(h / 2))}{text(cta, 36 + pad, cy + size * .33, size, "hankenbold", "#101114", -.01)}<circle cx="{n(ax)}" cy="{n(cy)}" r="{r}" fill="{ORANGE}"/>'
+        return (f'<g class="{cls}">{rect(x, bottom - h, pad + tw + gap + t + inset, h, T, n(h / 2))}{text(cta, x + pad, cy + size * .33, size, "hankenbold", "#101114", -.01)}<circle cx="{n(ax)}" cy="{n(cy)}" r="{r}" fill="{ORANGE}"/>'
                 f'<g clip-path="url(#dot-{cls})"><g style="animation:go-{cls} 4s cubic-bezier(.7,0,.2,1) infinite">{arrow}<g transform="translate({-t} {t})">{arrow}</g></g></g></g>')
-    buttons = button("wide", 56, 20, 24, 18, 22, 6) + button("phone", 40, 21, 14, 9, 16, 4)
+    buttons = button("wide", 36, 394, 56, 20, 24, 18, 22, 6) + button("phone", 20, 410, 42, 22, 14, 9, 17, 4)
     # media queries in an SVG image see the width it is shown at
     css += "".join(kf(f"go-{c}", (0, "transform:translate(0,0)"), (60, "transform:translate(0,0)"), (80, f"transform:translate({t}px,-{t}px)"), (100, f"transform:translate({t}px,-{t}px)")) for c, t in (("wide", 44), ("phone", 32)))
     css += ".phone{display:none}@media (max-width:560px){.wide{display:none}.phone{display:inline}}"
     body = (f'<g clip-path="url(#card)">{rect(0, 0, W, H, "#101114")}<g transform="translate(472 -190) rotate(12)">{wall}</g>{rect(0, 0, W, H, "url(#fade)")}'
-            + text("Micheal Oluwafemi", 38, 62, 20, "hanken", "#B4B8C2")
-            + "".join(text(s, 36, 122 + i * 54, 54, "hankenbold", T, -.035) for i, s in enumerate(("Full stack", "engineer for", "web and mobile")))
+            + title("wide", 36, 62, 20, 122, 54, 54) + title("phone", 20, 40, 23, 104, 59, 57)
             + buttons + "</g>")
     return svg(W, H, "Micheal Oluwafemi, full stack engineer for web and mobile. Start a project.", css, body, defs)
 
