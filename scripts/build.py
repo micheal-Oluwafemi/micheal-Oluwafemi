@@ -1,7 +1,7 @@
 """Draws the animated README art. Standard library only.
 
-showcase.svg (the banner) never changes. bento.svg is drawn from the public
-contribution calendar, so .github/workflows/art.yml reruns this every day.
+showcase.svg (the banner) and deventra.svg never change. bento.svg is drawn from the public
+contribution calendar and views.svg from the komarev counter, so .github/workflows/art.yml reruns this every day.
 glyphs.json holds Hanken Grotesk and Onest (SIL Open Font License) as outlines.
 """
 import base64, json, pathlib, re, urllib.request
@@ -75,12 +75,12 @@ def showcase():
         arrow = f'<path d="M{n(ax - q)} {n(cy + q)}L{n(ax + q)} {n(cy - q)}M{n(ax - q * .7)} {n(cy - q)}H{n(ax + q)}V{n(cy + q * .7)}" fill="none" stroke="{INK}" stroke-width="{n(r * .12)}"/>'
         return (f'<g class="{cls}">{rect(x, bottom - h, pad + tw + gap + t + inset, h, T, n(h / 2))}{text(cta, x + pad, cy + size * .33, size, "hankenbold", "#101114", -.01)}<circle cx="{n(ax)}" cy="{n(cy)}" r="{r}" fill="{ORANGE}"/>'
                 f'<g clip-path="url(#dot-{cls})"><g style="animation:go-{cls} 4s cubic-bezier(.7,0,.2,1) infinite">{arrow}<g transform="translate({-t} {t})">{arrow}</g></g></g></g>')
-    buttons = button("wide", 36, 394, 56, 20, 24, 18, 22, 6) + button("phone", 20, 410, 42, 22, 14, 9, 17, 4)
+    buttons = button("wide", 36, 394, 56, 20, 24, 18, 22, 6) + button("phone", 14, 416, 42, 22, 14, 9, 17, 4)
     # media queries in an SVG image see the width it is shown at
     css += "".join(kf(f"go-{c}", (0, "transform:translate(0,0)"), (60, "transform:translate(0,0)"), (80, f"transform:translate({t}px,-{t}px)"), (100, f"transform:translate({t}px,-{t}px)")) for c, t in (("wide", 44), ("phone", 32)))
     css += ".phone{display:none}@media (max-width:560px){.wide{display:none}.phone{display:inline}}"
     body = (f'<g clip-path="url(#card)">{rect(0, 0, W, H, "#101114")}<g transform="translate(472 -190) rotate(12)">{wall}</g>{rect(0, 0, W, H, "url(#fade)")}'
-            + title("wide", 36, 62, 20, 122, 54, 54) + title("phone", 20, 40, 23, 104, 59, 57)
+            + title("wide", 36, 62, 20, 122, 54, 54) + title("phone", 14, 33, 23, 97, 60, 58)
             + buttons + "</g>")
     return svg(W, H, "Micheal Oluwafemi, full stack engineer for web and mobile. Start a project.", css, body, defs)
 
@@ -154,8 +154,111 @@ def bento(days):
     return svg(W, H, f"{total:,} contributions in the last 12 months, {active} active days, best streak {best} days", "".join(dict.fromkeys(css)), "".join(o), defs)
 
 
+def deventra():
+    """What the Deventra code does today: wallet sign-in, ETH pricing, photos on IPFS, events saved on chain."""
+    W, H, GOLD, GREY = 846, 430, "#E9C98C", "#B4B8C2"
+    o, css, hold = [], [], "cubic-bezier(.65,0,.2,1)"
+
+    # events join the chain one by one; cards 4-7 end where 0-3 began, so the loop has no seam
+    step, top, kinds = 126, 134, ("Music", "Sport", "Food", "Art")
+    line = f'fill="none" stroke="{INK}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"'
+    icons = {
+        "Music": f'<path d="M-9 13V-12L12 -16V9" {line}/><circle cx="-14" cy="13" r="5" fill="{INK}"/><circle cx="7" cy="9" r="5" fill="{INK}"/>',
+        "Sport": f'<circle r="16" {line}/><path d="M-16 0H16M0 -16V16M-11 -11Q-2 0 -11 11M11 -11Q2 0 11 11" {line}/>',
+        "Food": f'<path d="M-10 -16V16M-16 -16V-8Q-16 -3 -10 -3Q-4 -3 -4 -8V-16M10 16V-16Q3 -10 4 3H10" {line}/>',
+        "Art": f'<path d="M0 -16A16 16 0 1 0 2 16Q7 15 4 10Q1 4 8 4H13Q16 4 16 0A16 16 0 0 0 0 -16Z" {line}/><circle cx="-7" cy="-3" r="2.6" fill="{INK}"/><circle cx="1" cy="-8" r="2.6" fill="{INK}"/><circle cx="-5" cy="6" r="2.6" fill="{INK}"/>',
+    }
+    css.append(kf("chain", (0, "transform:translateX(0)"), *((p, f"transform:translateX({-step * k}px)") for j in range(4) for p, k in ((25 * j + .01, j), (25 * j + 6, j + 1), (25 * j + 25, j + 1)))))
+    cards = ""
+    for i in range(8):
+        kind, j = kinds[i % 4], i - 4
+        land = seal = ""
+        if j >= 0:
+            q = 25 * j
+            css.append(kf(f"land{j}", (0, "opacity:0;transform:translateY(-120px)"), (q + 5, "opacity:0;transform:translateY(-120px)"), (q + 11, "opacity:1;transform:none"), (100, "opacity:1;transform:none")))
+            css.append(kf(f"seal{j}", (0, "opacity:0;transform:scale(.3)"), (q + 12, "opacity:0;transform:scale(.3)"), (q + 15, "opacity:1;transform:none"), (100, "opacity:1;transform:none")))
+            land, seal = f'style="animation:land{j} 14s {hold} infinite"', f"animation:seal{j} 14s {hold} infinite;"
+        cards += (f'<g transform="translate({20 + i * step} {top})"><g {land}>{rect(0, 0, 104, 118, "#fff", 12)}<path d="M0 72V12A12 12 0 0 1 12 0H92A12 12 0 0 1 104 12V72Z" fill="{(ORANGE, GOLD)[i % 2]}"/>'
+                  f'<g transform="translate(52 36)">{icons[kind]}</g>{text(kind, 11, 102, 21, "onestbold", "#17181C", -.02)}</g>'
+                  f'<g style="{seal}transform-origin:86px 95px"><path d="M-22 59H0" stroke="{ORANGE}" stroke-width="5"/><circle cx="86" cy="95" r="9" fill="{ORANGE}"/><path d="M82 95.300L85 98.300L90.500 92" fill="none" stroke="#fff" stroke-width="2.400"/></g></g>')
+    o.append(rect(0, 0, 523, 276, "#101114", 16) + f'<g clip-path="url(#a)"><g style="animation:chain 14s {hold} infinite">{cards}</g></g>'
+             + text("Deventra", 20, 62, 50, "onestbold", "#fff", -.035) + text("Events saved on the blockchain", 22, 98, 22, "onest", GREY))
+
+    # the entry fee, converted to five currencies
+    money, lh = ("USD", "NGN", "EUR", "GBP", "JPY"), 70
+    css.append(kf("rate", *((p, f"transform:translateY({-lh * k}px)") for k in range(5) for p, k in ((20 * k, k), (20 * k + 15, k))), (100, f"transform:translateY({-lh * 5}px)")))
+    css.append(kf("turn", (0, "transform:none"), (75, "transform:none"), (87, "transform:scaleX(0)"), (100, "transform:none")))
+    reel = "".join(text(c, 693, 158 + k * lh, 52, "onestbold", "#17181C", -.035) for k, c in enumerate(money + money[:1]))
+    gem = "".join(f'<path d="{d}" fill="{f}"/>' for d, f in (("M0 -52L-31 0L0 18Z", "#5B6070"), ("M0 -52L31 0L0 18Z", "#23262E"), ("M0 26L-31 8L0 52Z", "#5B6070"), ("M0 26L31 8L0 52Z", "#23262E")))
+    o.append(rect(533, 0, 313, 210, LIGHT, 16) + text("Priced in ETH", 553, 44, 26, "onestbold", "#17181C", -.03)
+             + f'<g transform="translate(594 138)"><g style="animation:turn 2s {hold} infinite">{gem}</g></g>'
+             f'<path d="M644 130H672L664 122M672 148H644L652 156" fill="none" stroke="{ORANGE}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+             f'<svg x="688" y="108" width="150" height="62" viewBox="688 108 150 62"><g style="animation:rate 10s {hold} infinite">{reel}</g></svg>')
+
+    # one photo, split across the network and put back together
+    px, py, pw, ph = 553, 290, 124, 108
+    nodes = ((722, 300), (806, 290), (742, 390), (818, 372))
+    scene = (f'<g id="scene">{rect(px, py, pw, ph, "#FFE3C2")}<circle cx="{px + 88}" cy="{py + 34}" r="15" fill="{ORANGE}"/><path d="M{px} {py + 84}L{px + 40} {py + 38}L{px + 74} {py + 78}L{px + 94} {py + 60}L{px + pw} {py + 90}V{py + ph}H{px}Z" fill="{INK}"/></g>')
+    wires = "".join(f"M{nodes[a][0]} {nodes[a][1]}L{nodes[b][0]} {nodes[b][1]}" for a, b in ((0, 1), (0, 2), (1, 3), (2, 3), (0, 3)))
+    bits = ends = ""
+    for k, (nx, ny) in enumerate(nodes):
+        x, y = px + k % 2 * pw / 2, py + k // 2 * ph / 2
+        cx, cy = x + pw / 4, y + ph / 4
+        ends += f'<clipPath id="bit{k}"><rect x="{n(x)}" y="{n(y)}" width="{n(pw / 2)}" height="{n(ph / 2)}"/></clipPath>'
+        away, d = f"transform:translate({n(nx - cx)}px,{n(ny - cy)}px) scale(.52)", k * 3
+        css.append(kf(f"bit{k}", (0, "transform:none"), (12 + d, "transform:none"), (28 + d, away), (62 + d, away), (78 + d, "transform:none"), (100, "transform:none")))
+        bits += f'<g style="transform-origin:{n(cx)}px {n(cy)}px;animation:bit{k} 8s {hold} infinite"><g clip-path="url(#bit{k})"><use href="#scene"/></g></g>'
+    o.append(rect(533, 220, 313, 210, ORANGE, 16) + text("Photos kept on IPFS", 553, 264, 26, "onestbold", INK, -.03)
+             + f'<path d="{wires}" stroke="{INK}" stroke-width="2.5" opacity=".45" fill="none"/>' + "".join(f'<circle cx="{x}" cy="{y}" r="7" fill="{INK}"/>' for x, y in nodes)
+             + f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="none" stroke="{INK}" stroke-width="2" stroke-dasharray="5 5" opacity=".45"/>{bits}')
+
+    # signing in
+    css += [kf("hand", (0, "transform:translate(70px,60px)"), (22, "transform:none"), (28, "transform:scale(.84)"), (34, "transform:none"), (60, "transform:none"), (80, "transform:translate(70px,60px)"), (100, "transform:translate(70px,60px)")),
+            kf("ask", (0, "opacity:1"), (30, "opacity:1"), (34, "opacity:0"), (90, "opacity:0"), (96, "opacity:1"), (100, "opacity:1")),
+            kf("yes", (0, "opacity:0"), (30, "opacity:0"), (34, "opacity:1"), (90, "opacity:1"), (96, "opacity:0"), (100, "opacity:0"))]
+    bx, by, bw, bh = 272, 326, 231, 64
+    a, b = "Connect wallet", "Connected"
+    aw, bw2 = width(a, 24, "onestbold", -.02), width(b, 24, "onestbold", -.02)
+    o.append(rect(0, 286, 523, 144, GOLD, 16) + text("Your wallet", 20, 350, 30, "onestbold", "#2A1C07", -.03) + text("is your login", 20, 386, 30, "onestbold", "#2A1C07", -.03)
+             + f'<g clip-path="url(#d)"><g style="animation:ask 6s infinite">{rect(bx, by, bw, bh, "#17181C", 32)}{text(a, bx + (bw - aw) / 2, by + 40, 24, "onestbold", "#fff", -.02)}</g>'
+             f'<g opacity="0" style="animation:yes 6s infinite">{rect(bx, by, bw, bh, "#fff", 32)}<circle cx="{n(bx + (bw - bw2 - 36) / 2 + 13)}" cy="{by + 32}" r="13" fill="{ORANGE}"/><path transform="translate({n(bx + (bw - bw2 - 36) / 2 + 13)} {by + 32})" d="M-6 .5L-1.500 5L6.500 -4.500" fill="none" stroke="#fff" stroke-width="3"/>{text(b, bx + (bw - bw2 - 36) / 2 + 36, by + 40, 24, "onestbold", "#17181C", -.02)}</g>'
+             f'<g transform="translate(462 372)"><g style="animation:hand 6s {hold} infinite"><path d="M0 0V30L8 23L13.500 35L19.500 32L14 20.500H24Z" fill="#fff" stroke="#17181C" stroke-width="2.500" stroke-linejoin="round"/></g></g></g>')
+    defs = '<clipPath id="a"><rect width="523" height="276" rx="16"/></clipPath><clipPath id="d"><rect y="286" width="523" height="144" rx="16"/></clipPath>' + ends + scene
+    return svg(W, H, "Deventra: events saved on the blockchain, priced in ETH, photos kept on IPFS, and your wallet is your login", "".join(css), "".join(o), defs)
+
+
+def profile_views():
+    """The running total, or None when the counter is down, which keeps yesterday's picture."""
+    try:
+        req = urllib.request.Request(f"https://komarev.com/ghpvc/?username={USER.lower()}", headers={"User-Agent": "readme-art"})
+        found = re.findall(r">([\d,]+)</text>", urllib.request.urlopen(req, timeout=30).read().decode())
+        return int(found[-1].replace(",", ""))
+    except (OSError, IndexError) as e:
+        print(f"::warning::could not read profile views: {e!r}")
+
+
+def views(count):
+    W, H, cell, tall, gap = 846, 112, 56, 76, 6
+    css, o, value = [], [], f"{count:,}"
+    x = W - 18 - sum(20 if c == "," else cell + gap for c in value) + gap
+    for i, c in enumerate(value):
+        if c == ",":
+            o.append(text(c, x - 1, 78, 46, "onestbold", "#17181C"))
+            x += 20
+            continue
+        # the strip sits at the foot of the page, so the digits roll again every 9s instead of once on load
+        end, a = f"transform:translateY(-{(int(c) + 10) * tall}px)", i * 2
+        css.append(kf(f"d{i}", (0, "transform:none"), (a + .01, "transform:none"), (a + 16, end), (100, end)))
+        reel = "".join(text(str(q % 10), x + (cell - width(str(q % 10), 50, "onestbold")) / 2, 74 + q * tall, 50, "onestbold", "#fff") for q in range(int(c) + 11))
+        o.append(rect(x, 18, cell, tall, "#17181C", 10) + f'<svg x="{n(x)}" y="18" width="{cell}" height="{tall}" viewBox="{n(x)} 18 {cell} {tall}"><g style="{end};animation:d{i} 9s cubic-bezier(.16,1,.3,1) infinite">{reel}</g></svg>')
+        x += cell + gap
+    return svg(W, H, f"{value} profile views", "".join(css), rect(0, 0, W, H, LIGHT, 16) + text("Profile views", 24, 68, 36, "onestbold", "#17181C", -.03) + "".join(o))
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for name, art in (("showcase", showcase()), ("bento", bento(contributions()))):
+    for name, art in (("showcase", showcase()), ("deventra", deventra()), ("bento", bento(contributions())), ("views", (seen := profile_views()) and views(seen))):
+        if not art:
+            continue
         (OUT / f"{name}.svg").write_text(art)
         print(name, len(art) // 1024, "KB")

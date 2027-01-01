@@ -10,10 +10,8 @@ I'm a full stack and mobile engineer in Lagos, Nigeria. I turn ideas and Figma f
 
 For phones, I use React Native and Expo, so one build reaches both iOS and Android.
 
-## Code you can read
+<a href="https://github.com/micheal-Oluwafemi/Deventra"><img src="assets/deventra.svg" alt="Deventra: events saved on the blockchain, priced in ETH with live rates in USD, NGN, EUR, GBP and JPY, photos kept on IPFS, and your wallet is your login" width="100%"></a>
 
-- **[Deventra](https://github.com/micheal-Oluwafemi/Deventra)**: event planning on Web3, with tokenized payments and NFT tickets. React, TypeScript, ethers. Built with [ajedamilola](https://github.com/ajedamilola)
-- **[App Space](https://github.com/micheal-Oluwafemi/app-space-fe)**: a marketplace for online stores and pre-built apps. Next.js, TypeScript, Redux ([live](https://app-space-ten.vercel.app))
-- **[iPhone 15 site clone](https://github.com/micheal-Oluwafemi/iphone15-website-clone)**: Apple's product page rebuilt with 3D models. React, Three.js, GSAP ([live](https://raytech-apple-clone.vercel.app))
+An event platform on Web3. Hosts connect a wallet, set an entry fee and publish their event. React, TypeScript and ethers, built with [ajedamilola](https://github.com/ajedamilola).<img src="https://komarev.com/ghpvc/?username=micheal-oluwafemi&style=pixel" alt="" width="1" height="1">
 
-<img src="https://komarev.com/ghpvc/?username=micheal-oluwafemi&label=Profile%20views&color=455CE9&style=flat" alt="Profile views">
+<img src="assets/views.svg" alt="Profile views, updated daily" width="100%">
