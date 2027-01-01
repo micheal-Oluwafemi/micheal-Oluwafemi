@@ -1,87 +1,85 @@
 """Draws the animated README art. Standard library only.
 
-banner.svg never changes. contributions.svg is drawn from the public
+showcase.svg (the banner) never changes. bento.svg is drawn from the public
 contribution calendar, so .github/workflows/art.yml reruns this every day.
-glyphs.json holds Inter (SIL Open Font License) as outlines.
+glyphs.json holds Hanken Grotesk and Onest (SIL Open Font License) as outlines.
 """
-import json, pathlib, re, urllib.request
+import base64, json, pathlib, re, urllib.request
 
 USER = "micheal-Oluwafemi"
 HERE = pathlib.Path(__file__).parent
 OUT = HERE.parent / "assets"
 GLYPHS = json.loads((HERE / "glyphs.json").read_text())
-INK, PAPER, MUTED, BLUE = "#000", "#F2EFEA", "#9A9CA6", "#455CE9"
+ORANGE, INK, LIGHT, DARK = "#FF6B3D", "#1B0B04", "#ECEEF1", "#23262E"
 
 
 def n(v):
     return f"{v:.1f}".rstrip("0").rstrip(".")
 
 
-def text(s, x, y, size, font="text", track=0.0, fill=""):
-    """Outlined text with its baseline at y. Returns (svg, end x)."""
+def width(s, size, font, track=0.0):
+    return sum(GLYPHS[font][c][0] + track * 1000 for c in s) * size / 1000
+
+
+def text(s, x, y, size, font, fill, track=0.0):
+    """Outlined text with its baseline at y."""
     out, k = "", size / 1000
     for c in s:
         adv, d = GLYPHS[font][c]
         if d:
             out += f'<path transform="translate({n(x)} {n(y)}) scale({k:g})" d="{d}"/>'
         x += (adv + track * 1000) * k
-    return f'<g fill="{fill}">{out}</g>' if fill else out, x
+    return f'<g fill="{fill}">{out}</g>'
+
+
+def rect(x, y, w, h, fill, rx=0, extra=""):
+    return f'<rect x="{n(x)}" y="{n(y)}" width="{n(w)}" height="{n(h)}" fill="{fill}"' + (f' rx="{rx}"' if rx else "") + f" {extra}/>"
 
 
 def kf(name, *steps):
     return f"@keyframes {name}{{" + "".join(f"{p}%{{{css}}}" for p, css in steps) + "}"
 
 
+def webp(name):
+    return "data:image/webp;base64," + base64.b64encode((HERE / "img" / f"{name}.webp").read_bytes()).decode()
+
+
 def svg(w, h, label, css, body, defs=""):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{label}"><style>{css}'
-            "@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>"
-            f'<defs>{defs}</defs><rect width="{w}" height="{h}" rx="24" fill="{INK}"/>{body}</svg>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {w} {h}" role="img" aria-label="{label}"><style>{css}'
+            f"@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style><defs>{defs}</defs>{body}</svg>")
 
 
-def banner():
-    W, H, LH, SIZE = 1280, 500, 170, 150
-    css, o = [], []
-    o.append(text("Micheal Oluwafemi", 74, 122, 36, fill=MUTED)[0])
-    css.append(kf("roll", (0, "transform:translateY(0)"), (26, "transform:translateY(0)"), (33, f"transform:translateY(-{LH}px)"), (59, f"transform:translateY(-{LH}px)"),
-                  (66, f"transform:translateY(-{2 * LH}px)"), (92, f"transform:translateY(-{2 * LH}px)"), (100, f"transform:translateY(-{3 * LH}px)")))
-    words = "".join(text(w, 68, 272 + i * LH, SIZE, "display", -.035)[0] for i, w in enumerate(("Full Stack", "Mobile", "Product", "Full Stack")))
-    o.append(f'<g clip-path="url(#word)" fill="{PAPER}"><g style="animation:roll 12s cubic-bezier(.76,0,.24,1) infinite">{words}</g></g>')
-    o.append(text("Engineer", 68, 418, SIZE, "display", -.035, PAPER)[0])
+def showcase():
+    W, H, iw, ih, gap = 846, 430, 264, 138.6, 14
+    names = ["veebeez", "makereel", "swish", "pamperbook", "swishhomes", "mediwise"]
+    loop = len(names) * (ih + gap)
+    defs = (f'<clipPath id="card"><rect width="{W}" height="{H}" rx="14"/></clipPath><clipPath id="shot"><rect width="{iw}" height="{ih}" rx="8"/></clipPath>'
+            '<linearGradient id="fade"><stop offset=".49" stop-color="#101114"/><stop offset=".63" stop-color="#101114" stop-opacity="0"/></linearGradient>'
+            + "".join(f'<image id="{s}" width="{iw}" height="{ih}" preserveAspectRatio="xMidYMid slice" clip-path="url(#shot)" href="{webp(s)}"/>' for s in names))
+    css = kf("up", (0, "transform:translateY(0)"), (100, f"transform:translateY(-{n(loop)}px)")) + kf("down", (0, f"transform:translateY(-{n(loop)}px)"), (100, "transform:translateY(0)"))
+    wall = ""
+    for col, (order, way, dur) in enumerate(((names, "up", 44), (names[3:] + names[:3], "down", 52))):
+        shots = "".join(f'<use href="#{s}" y="{n(i * (ih + gap))}"/>' for i, s in enumerate(order * 2))
+        wall += f'<g transform="translate({col * (iw + gap)} 0)"><g style="animation:{way} {dur}s linear infinite">{shots}</g></g>'
+    T, cta = "#fff", "Start a project"
 
-    # a stack in exploded view: interface, services, data
-    cx, top, gap = 985, 72, 104
-    iso = lambda x, y: (cx + (x - y) * 1.5, top + (x + y) * .75)
-    pts = lambda *ps: " ".join(f"{n(a)},{n(b)}" for a, b in (iso(*p) for p in ps))
-    poly = lambda ps, a: f'<polygon points="{pts(*ps)}" {a}/>'
-    line = lambda ps, a: f'<polyline points="{pts(*ps)}" fill="none" {a}/>'
-    box = lambda x, y, w, h: ((x, y), (x + w, y), (x + w, y + h), (x, y + h))
-    faint, soft = 'stroke="#5F74F2" stroke-width="1.5" opacity=".55"', "#8E9DF7"
-    css += [kf("glow", (0, "opacity:.25"), (50, "opacity:1"), (100, "opacity:.25")), kf("flow", (0, "stroke-dashoffset:40"), (100, "stroke-dashoffset:0")),
-            kf("down", (0, "transform:translateY(0);opacity:0"), (12, "opacity:1"), (88, "opacity:1"), (100, f"transform:translateY({2 * gap}px);opacity:0")),
-            kf("up", (0, f"transform:translateY({2 * gap}px);opacity:0"), (12, "opacity:1"), (88, "opacity:1"), (100, "transform:translateY(0);opacity:0"))]
-
-    ui = (poly(box(12, 14, 50, 72), f'fill="{PAPER}"') + line(((12, 24), (62, 24)), f'stroke="{INK}" stroke-width="1.5" opacity=".35"')
-          + poly(box(18, 31, 38, 22), f'fill="{BLUE}"') + "".join(poly(box(18 + i * 13.5, 60, 11, 18), f'fill="#B9C3FB" style="animation:glow 4s ease-in-out infinite {n(i * .5)}s"') for i in range(3))
-          + poly(box(70, 38, 20, 48), f'fill="{PAPER}"') + poly(box(73, 44, 14, 14), f'fill="{BLUE}"') + poly(box(73, 64, 14, 5), 'fill="#B9C3FB"') + poly(box(73, 73, 14, 5), 'fill="#B9C3FB"'))
-    nodes = ((22, 24), (22, 76), (52, 50), (80, 22), (80, 78))
-    links = "".join(line((a, nodes[2]), f'stroke="{soft}" stroke-width="2" stroke-dasharray="6 4" style="animation:flow 2.4s linear infinite"') for a in nodes if a != nodes[2])
-    api = links + "".join(poly(box(x - s, y - s, 2 * s, 2 * s), f'fill="{f}"') for (x, y), s, f in ((nodes[0], 8, soft), (nodes[1], 8, soft), (nodes[3], 8, soft), (nodes[4], 8, soft), (nodes[2], 12, BLUE)))
-    data = "".join(poly(box(12 + c * 19.5, 14 + r * 15, 16, 10), f'fill="{BLUE}" style="animation:glow 5s ease-in-out infinite {n(-((c * 7 + r * 3) % 11) * .45)}s"') for r in range(5) for c in range(4))
-
-    layers = []
-    for i, (name, art) in enumerate((("Interface", ui), ("Services", api), ("Data", data))):
-        y, closed = i * gap, (1 - i) * (gap - 14)
-        css.append(kf(f"open{i}", (0, f"transform:translateY({y + closed}px)"), (100, f"transform:translateY({y}px)")))
-        css.append(kf(f"float{i}", (0, "transform:translateY(0)"), (50, f"transform:translateY({(-5, 0, 5)[i]}px)"), (100, "transform:translateY(0)")))
-        plate = poly(box(0, 0, 100, 100), 'fill="#0C1130" fill-opacity=".92" stroke="#455CE9" stroke-width="1.5"')
-        edge = f'<path d="M{cx - 150} {top + 75}V{top + 82}L{cx} {top + 157}L{cx + 150} {top + 82}V{top + 75}L{cx} {top + 150}Z" fill="#26348F"/>'
-        label = f'<g style="animation:fade .8s ease-out both 1.5s">{text(name, cx + 168, top + 82, 20, fill=MUTED)[0]}</g>'
-        layers.append(f'<g style="transform:translateY({y}px);animation:open{i} 1.6s cubic-bezier(.16,1,.3,1) both .2s"><g style="animation:float{i} 7s ease-in-out infinite 1.8s">{edge}{plate}{art}{label}</g></g>')
-    css.append(kf("fade", (0, "opacity:0"), (100, "opacity:1")))
-    rails = "".join(f'<path d="M{x} {top + y}v{2 * gap}" {faint} stroke-dasharray="2 6"/>' for x, y in ((cx - 150, 78), (cx + 150, 78)))
-    sparks = "".join(f'<circle cx="{x}" cy="{top + y}" r="4" fill="{PAPER}" opacity="0" style="animation:{d} 3.6s ease-in-out infinite {t}s"/>' for x, y, d, t in ((cx - 150, 78, "down", 2), (cx + 150, 78, "up", 3.8)))
-    o += layers[::-1] + [f'<g style="animation:fade 1s both 1.4s">{rails}</g>', sparks]
-    return svg(W, H, "Micheal Oluwafemi. Full stack, mobile and product engineer.", "".join(css), "".join(o), f'<clipPath id="word"><rect y="142" width="820" height="136"/></clipPath>')
+    def button(cls, h, size, pad, gap, r, inset):  # sits on the same bottom edge at either size
+        nonlocal defs
+        tw, cy = width(cta, size, "hankenbold", -.01), 394 - h / 2
+        ax, q, t = 36 + pad + tw + gap + r, r * .3, 2 * r
+        defs += f'<clipPath id="dot-{cls}"><circle cx="{n(ax)}" cy="{n(cy)}" r="{r}"/></clipPath>'
+        arrow = f'<path d="M{n(ax - q)} {n(cy + q)}L{n(ax + q)} {n(cy - q)}M{n(ax - q * .7)} {n(cy - q)}H{n(ax + q)}V{n(cy + q * .7)}" fill="none" stroke="{INK}" stroke-width="{n(r * .12)}"/>'
+        return (f'<g class="{cls}">{rect(36, 394 - h, pad + tw + gap + t + inset, h, T, n(h / 2))}{text(cta, 36 + pad, cy + size * .33, size, "hankenbold", "#101114", -.01)}<circle cx="{n(ax)}" cy="{n(cy)}" r="{r}" fill="{ORANGE}"/>'
+                f'<g clip-path="url(#dot-{cls})"><g style="animation:go-{cls} 4s cubic-bezier(.7,0,.2,1) infinite">{arrow}<g transform="translate({-t} {t})">{arrow}</g></g></g></g>')
+    buttons = button("wide", 56, 20, 24, 18, 22, 6) + button("phone", 40, 21, 14, 9, 16, 4)
+    # media queries in an SVG image see the width it is shown at
+    css += "".join(kf(f"go-{c}", (0, "transform:translate(0,0)"), (60, "transform:translate(0,0)"), (80, f"transform:translate({t}px,-{t}px)"), (100, f"transform:translate({t}px,-{t}px)")) for c, t in (("wide", 44), ("phone", 32)))
+    css += ".phone{display:none}@media (max-width:560px){.wide{display:none}.phone{display:inline}}"
+    body = (f'<g clip-path="url(#card)">{rect(0, 0, W, H, "#101114")}<g transform="translate(472 -190) rotate(12)">{wall}</g>{rect(0, 0, W, H, "url(#fade)")}'
+            + text("Micheal Oluwafemi", 38, 62, 20, "hanken", "#B4B8C2")
+            + "".join(text(s, 36, 122 + i * 54, 54, "hankenbold", T, -.035) for i, s in enumerate(("Full stack", "engineer for", "web and mobile")))
+            + buttons + "</g>")
+    return svg(W, H, "Micheal Oluwafemi, full stack engineer for web and mobile. Start a project.", css, body, defs)
 
 
 def contributions():
@@ -95,71 +93,66 @@ def contributions():
     return dict(sorted(days.items()))
 
 
-def mix(a, b, t):
-    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02x}" for i in (1, 3, 5))
-
-
-def chart(days):
-    W, H = 1280, 560
-    items = list(days.items())
-    weeks = [items[i:i + 7] for i in range(0, len(items), 7)]  # the calendar starts on a Sunday
-    total, active, high = sum(days.values()), sum(c > 0 for c in days.values()), max(days.values())
+def bento(days):
+    counts = list(days.values())
+    weeks = [sum(counts[i:i + 7]) for i in range(0, len(counts), 7)]  # the calendar starts on a Sunday
+    total, active = sum(counts), sum(c > 0 for c in counts)
     best = run = 0
-    for c in days.values():
+    for c in counts:
         run = run + 1 if c else 0
         best = max(best, run)
-
-    css = [kf("enter", (0, "transform:translateY(26px);opacity:0"), (100, "transform:none;opacity:1")),
-           kf("wave", (0, "transform:translateY(0)"), (6, "transform:translateY(-7px)"), (14, "transform:translateY(0)"), (100, "transform:translateY(0)")),
-           kf("fade", (0, "opacity:0"), (100, "opacity:1"))]
+    W, H = 846, 430
+    css = [kf("grow", (0, "transform:scaleY(0)"), (100, "transform:scaleY(1)")), kf("show", (0, "opacity:.15"), (100, "opacity:1")),
+           kf("float", (0, "transform:translateY(0)"), (50, "transform:translateY(-7px)"), (100, "transform:translateY(0)")), kf("belt", (0, "transform:translateX(0)"), (100, "transform:translateX(-3600px)"))]
     o = []
-    wx, wy, dx, dy, s = 1054 / len(weeks), -5, 9.5, 6.2, .84  # one week step, one day step, tile size
-    P = lambda a, b, h=0: f"{n(74 + a * wx + b * dx)},{n(462 + a * wy + b * dy - h)}"
-    for i in reversed(range(len(weeks))):  # far to near
-        b = ""
-        for j, (_, c) in enumerate(weeks[i]):
-            t = (c / high) ** .5  # square root keeps quiet days visible next to the busiest
-            h = 3 if not c else 6 + t * 140
-            face = "#1B1D26" if not c else PAPER if c == high else mix("#2F43C4", "#A3B0FF", t)
-            l, r, a, e = i, i + s, j, j + s
-            b += (f'<path fill="{mix(face, "#000000", .28)}" d="M{P(l, e)}L{P(r, e)}L{P(r, e, h)}L{P(l, e, h)}Z"/>'
-                  f'<path fill="{mix(face, "#000000", .58)}" d="M{P(l, a)}L{P(l, e)}L{P(l, e, h)}L{P(l, a, h)}Z"/>'
-                  f'<path fill="{face}" d="M{P(l, a, h)}L{P(r, a, h)}L{P(r, e, h)}L{P(l, e, h)}Z"/>')
-        o.append(f'<g style="animation:enter .9s cubic-bezier(.16,1,.3,1) both {n(i * .025)}s"><g style="animation:wave 9s ease-in-out infinite {2.5 + i * .05:.2f}s">{b}</g></g>')
 
-    months = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".title().split()
-    for i, wk in enumerate(weeks):  # label the week that holds the 1st
-        first = next((d for d, _ in wk if d.endswith("-01")), None)
-        if first and i < len(weeks) - 1:
-            o.append(f'<g style="animation:fade .8s both {n(.4 + i * .025)}s">{text(months[int(first[5:7]) - 1], 74 + i * wx + 7 * dx, 462 + i * wy + 7 * dy + 24, 19, fill=MUTED)[0]}</g>')
-
-    # counters roll up once
-    def counter(value, x, y, size):
-        out, lh, w = "", size * 1.1, size * .63
+    def counter(value, x, y, size, fill):  # digits roll up once
+        out, lh = "", size * 1.15
         for i, c in enumerate(value):
+            w = GLYPHS["onestbold"][c][0] * size / 1000 - size * .035
             if c == ",":
-                out += text(c, x - size * .02, y, size, "display")[0]
-                x += size * .25
-                continue
-            nm = f"n{c}x{n(size).replace('.', '_')}"
-            css.append(kf(nm, (0, "transform:translateY(0)"), (100, f"transform:translateY(-{n(int(c) * lh)}px)")))
-            reel = "".join(text(str(q), x + (w - GLYPHS["display"][str(q)][0] * size / 1000) / 2, y + q * lh, size, "display")[0] for q in range(int(c) + 1))
-            out += (f'<svg x="{n(x)}" y="{n(y - size * .8)}" width="{n(w)}" height="{n(size * .88)}" viewBox="{n(x)} {n(y - size * .8)} {n(w)} {n(size * .88)}">'
-                    f'<g style="transform:translateY(-{n(int(c) * lh)}px);animation:{nm} {n(1.4 + i * .25)}s cubic-bezier(.16,1,.3,1) both .2s">{reel}</g></svg>')
+                out += text(c, x, y, size, "onestbold", fill)
+            else:
+                end = n(int(c) * lh)
+                name = f"n{c}x{size}"
+                css.append(kf(name, (0, "transform:translateY(0)"), (100, f"transform:translateY(-{end}px)")))
+                reel = "".join(text(str(q), x + (w - GLYPHS["onestbold"][str(q)][0] * size / 1000) / 2, y + q * lh, size, "onestbold", fill) for q in range(int(c) + 1))
+                box = f"{n(x - 2)} {n(y - size * .84)} {n(w + 4)} {n(size * .94)}"
+                bx, by, bw, bh = box.split()
+                out += f'<svg x="{bx}" y="{by}" width="{bw}" height="{bh}" viewBox="{box}"><g style="transform:translateY(-{end}px);animation:{name} {n(1.3 + i * .25)}s cubic-bezier(.16,1,.3,1) both .2s">{reel}</g></svg>'
             x += w
-        return f'<g fill="{PAPER}">{out}</g>', x
-    o.append(counter(f"{total:,}", 68, 152, 124)[0] + text("contributions in the last 12 months", 74, 196, 26, fill=MUTED)[0])
-    x = 74
-    for value, label in ((active, "active days"), (best, "-day best streak")):
-        body, x = counter(str(value), x, 256, 36)
-        label, x = text(label, x + (1 if label[0] == "-" else 9), 256, 26, fill=MUTED)
-        o.append(body + label)
-        x += 44
-    return svg(W, H, f"{total:,} contributions in the last 12 months, {active} active days, {best}-day best streak", "".join(dict.fromkeys(css)), "".join(o))
+        return out
+
+    # the year
+    o.append(rect(0, 0, 400, 346, ORANGE, 16) + counter(f"{total:,}", 24, 86, 82, INK) + text("contributions in the last 12 months", 26, 118, 18, "onest", INK))
+    step = 400 / len(weeks)
+    bars = "".join(rect(i * step, 346 - max(3, v / max(weeks) * 196), step - 1.8, max(3, v / max(weeks) * 196), INK, 0, f'style="transform-origin:0 346px;animation:grow .9s cubic-bezier(.16,1,.3,1) both {i * .025:.2f}s"') for i, v in enumerate(weeks))
+    o.append(f'<g clip-path="url(#year)">{bars}</g>')
+
+    # active days, one dot per day
+    o.append(rect(410, 0, 213, 168, LIGHT, 16) + counter(str(active), 428, 56, 44, "#17181C") + text("active days", 429, 80, 16, "onest", "#4A4E58"))
+    cell = 177 / len(weeks)
+    o.append("".join(rect(428 + i // 7 * cell, 104 + i % 7 * 6.6, 2.5, 4.8, ORANGE if c else "#C9CDD5", 1) for i, c in enumerate(counts)))
+
+    # best streak, one tick per day
+    o.append(rect(410, 178, 213, 168, DARK, 16) + counter(str(best), 428, 234, 44, "#fff") + text("days, best streak", 429, 258, 16, "onest", "#B4B8C2"))
+    w = 177 / best
+    o.append("".join(rect(428 + i * w, 290, max(w - 2, .5), 34, ORANGE, 1, f'style="animation:show .4s both {.6 + i * 1.6 / best:.2f}s"') for i in range(best)))
+
+    # the app
+    o.append(rect(633, 0, 213, 346, "#E9C98C", 16) + text("Pamperbook", 651, 40, 24, "onestbold", "#2A1C07", -.03) + text("Live on the App Store", 652, 64, 16, "onest", "#2A1C07"))
+    o.append(f'<g clip-path="url(#app)"><g style="animation:float 7s ease-in-out infinite"><rect x="658" y="96" width="163" height="300" rx="22" fill="#0D0D0F"/><image x="664" y="102" width="151" height="251.7" clip-path="url(#screen)" href="{webp("phone")}"/></g></g>')
+
+    # the stack
+    icons = re.sub(r"^\s*<svg[^>]*>|</svg>\s*$", "", (HERE / "stack.svg").read_text())
+    o.append(rect(0, 356, W, 74, LIGHT, 16) + f'<g clip-path="url(#belt)"><g transform="translate(13 369) scale(.1875)" fill="none"><g style="animation:belt 40s linear infinite"><g id="row">{icons}</g><use href="#row" x="3600"/><use href="#row" x="7200"/></g></g></g>')
+    defs = ('<clipPath id="year"><rect width="400" height="346" rx="16"/></clipPath><clipPath id="app"><rect x="633" width="213" height="346" rx="16"/></clipPath>'
+            f'<clipPath id="screen"><rect x="664" y="102" width="151" height="300" rx="17"/></clipPath><clipPath id="belt"><rect y="356" width="{W}" height="74" rx="16"/></clipPath>')
+    return svg(W, H, f"{total:,} contributions in the last 12 months, {active} active days, best streak {best} days", "".join(dict.fromkeys(css)), "".join(o), defs)
 
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for name, art in (("banner", banner()), ("contributions", chart(contributions()))):
+    for name, art in (("showcase", showcase()), ("bento", bento(contributions()))):
         (OUT / f"{name}.svg").write_text(art)
         print(name, len(art) // 1024, "KB")
